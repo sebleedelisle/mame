@@ -37,6 +37,7 @@ jobs:
     outputs:
       source_sha: ${{ steps.source.outputs.sha }}
       tag: ${{ steps.source.outputs.tag }}
+      already_published: ${{ steps.published.outputs.available }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -47,8 +48,39 @@ jobs:
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "tag=laser-backend-v1-$sha" >> "$GITHUB_OUTPUT"
 
+      - name: Check for complete published backend
+        id: published
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
+          CACHE_TAG: ${{ steps.source.outputs.tag }}
+        run: |
+          # Backend releases are immutable and keyed by the full source commit.
+          # A repeated dispatch should reuse them before spending time compiling.
+          if gh release view "$CACHE_TAG" --repo "$GITHUB_REPOSITORY" \
+              --json targetCommitish,isDraft,assets > "$RUNNER_TEMP/backend-release.json"; then
+            python3 - <<'PYTHON'
+          import json
+          import os
+          from pathlib import Path
+          release = json.loads((Path(os.environ['RUNNER_TEMP']) / 'backend-release.json').read_text())
+          required = {f'laser-backend-{platform}.tar.gz{suffix}'
+                      for platform in ('macos-arm64', 'windows-x64')
+                      for suffix in ('', '.sha256')}
+          assets = {asset['name'] for asset in release['assets'] if asset['size'] > 0}
+          available = (not release['isDraft'] and release['targetCommitish'] == os.environ['SOURCE_SHA']
+                       and required <= assets)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write(f'available={str(available).lower()}\n')
+          print('Reusing the published backend' if available else 'Backend needs a complete build')
+          PYTHON
+          else
+            echo 'available=false' >> "$GITHUB_OUTPUT"
+          fi
+
   build:
     needs: resolve
+    if: needs.resolve.outputs.already_published != 'true'
     strategy:
       fail-fast: false
       matrix:
