@@ -5,10 +5,12 @@ on:
     branches-ignore: [laser-pipe-ipc-mame]
     paths:
     - '.github/workflows/**'
+    - '!.github/workflows/laser-backend.yml'
     - 'language/**'
   pull_request:
     paths:
     - '.github/workflows/**'
+    - '!.github/workflows/laser-backend.yml'
     - 'language/**'
 
 permissions:
