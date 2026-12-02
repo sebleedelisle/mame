@@ -5,6 +5,7 @@ on:
     branches-ignore: [laser-pipe-ipc-mame]
     paths:
     - '.github/workflows/**'
+    - '!.github/workflows/laser-backend.yml'
     - '3rdparty/**'
     - 'scripts/**'
     - 'src/**'
@@ -13,6 +14,7 @@ on:
   pull_request:
     paths:
     - '.github/workflows/**'
+    - '!.github/workflows/laser-backend.yml'
     - '3rdparty/**'
     - 'scripts/**'
     - 'src/**'
